@@ -3,7 +3,7 @@ import type { W3cJsonLdVerifiableCredential, W3cJsonLdVerifiablePresentation } f
 import jsonld from '@digitalcredentials/jsonld'
 import { ed25519 } from '@noble/curves/ed25519.js'
 import { bytesToHex, concatBytes } from '@noble/hashes/utils'
-import { ml_dsa44 } from '@noble/post-quantum/ml-dsa.js'
+import { ml_dsa44, ml_dsa65 } from '@noble/post-quantum/ml-dsa.js'
 import { base58, base64urlnopad } from '@scure/base'
 import _canonicalize from 'canonicalize'
 import { DIDDocument, Resolver, VerificationMethod } from 'did-resolver'
@@ -23,7 +23,7 @@ const canonicalize = ((_canonicalize as any).default ?? _canonicalize) as (
 const decodeBase64url = (value: string): Uint8Array => base64urlnopad.decode(value.replace(/=+$/u, ''))
 
 /** Signature algorithms a verification method key can belong to. */
-type KeyType = 'Ed25519' | 'ML-DSA-44'
+type KeyType = 'Ed25519' | 'ML-DSA-44' | 'ML-DSA-65'
 type PublicKey = { keyType: KeyType; bytes: Uint8Array }
 
 /** Multibase prefixes in use: base58-btc (`z`) and base64url without padding (`u`). */
@@ -40,12 +40,20 @@ const decodeMultibase = (value: string): { prefix: MultibasePrefix; bytes: Uint8
 // Multikey public keys: unsigned-varint multicodec header followed by the raw key
 // (https://github.com/multiformats/multicodec/blob/master/table.csv)
 /** The length of a raw public key, per algorithm. */
-const PUBLIC_KEY_LENGTHS: Record<KeyType, number> = { Ed25519: 32, 'ML-DSA-44': 1312 }
+const PUBLIC_KEY_LENGTHS: Record<KeyType, number> = {
+  Ed25519: 32,
+  'ML-DSA-44': 1312,
+  'ML-DSA-65': 1952,
+}
 
 const MULTICODEC_KEYS: { header: number[]; keyType: KeyType; length: number }[] = [
   { header: [0xed, 0x01], keyType: 'Ed25519', length: PUBLIC_KEY_LENGTHS.Ed25519 }, // ed25519-pub, code 0xed
   { header: [0x90, 0x24], keyType: 'ML-DSA-44', length: PUBLIC_KEY_LENGTHS['ML-DSA-44'] }, // ml-dsa-44-pub, code 0x1210
+  { header: [0x91, 0x24], keyType: 'ML-DSA-65', length: PUBLIC_KEY_LENGTHS['ML-DSA-65'] }, // ml-dsa-65-pub, code 0x1211
 ]
+
+/** The `alg` values supported in AKP JSON Web Keys (RFC 9964), which name the key type as is. */
+const AKP_KEY_TYPES: KeyType[] = ['ML-DSA-44', 'ML-DSA-65']
 
 // Linked Data Proof suites, verified over the RDF canonicalization of the JSON-LD document
 const LINKED_DATA_PROOF_TYPES = ['Ed25519Signature2020', 'Ed25519Signature2018']
@@ -54,12 +62,14 @@ const DATA_INTEGRITY_PROOF_TYPE = 'DataIntegrityProof'
 
 /**
  * A JCS Data Integrity cryptosuite: every supported suite transforms the document with JCS and
- * hashes proof config and document with SHA-256; they differ in the signature algorithm, the key it
- * needs, the signature size and the multibase the `proofValue` is encoded with.
+ * signs the hash of the proof config followed by the hash of the document; they differ in the hash
+ * algorithm, the signature algorithm, the key it needs, the signature size and the multibase the
+ * `proofValue` is encoded with.
  */
 interface JcsCryptosuite {
   name: string
   keyType: KeyType
+  hashAlgorithm: 'SHA256' | 'SHA384'
   signatureLength: number
   proofValueMultibase: MultibasePrefix
   verify: (signature: Uint8Array, data: Uint8Array, publicKey: Uint8Array) => boolean
@@ -71,17 +81,28 @@ const DATA_INTEGRITY_CRYPTOSUITES: Record<string, JcsCryptosuite> = {
   'eddsa-jcs-2022': {
     name: 'eddsa-jcs-2022',
     keyType: 'Ed25519',
+    hashAlgorithm: 'SHA256',
     signatureLength: 64,
     proofValueMultibase: 'z',
     verify: (signature, data, publicKey) => ed25519.verify(signature, data, publicKey),
   },
-  // Quantum-Resistant Cryptosuites v1.0 (FPWD): ML-DSA-44 (FIPS 204) pure signing with an empty context
+  // Quantum-Resistant Cryptosuites v1.0: ML-DSA (FIPS 204) pure signing with an empty context
   'mldsa44-jcs-2024': {
     name: 'mldsa44-jcs-2024',
     keyType: 'ML-DSA-44',
+    hashAlgorithm: 'SHA256',
     signatureLength: 2420,
     proofValueMultibase: 'u',
     verify: (signature, data, publicKey) => ml_dsa44.verify(signature, data, publicKey),
+  },
+  // The ML-DSA-65 suites, unlike the ML-DSA-44 ones, hash with SHA-384
+  'mldsa65-jcs-2024': {
+    name: 'mldsa65-jcs-2024',
+    keyType: 'ML-DSA-65',
+    hashAlgorithm: 'SHA384',
+    signatureLength: 3309,
+    proofValueMultibase: 'u',
+    verify: (signature, data, publicKey) => ml_dsa65.verify(signature, data, publicKey),
   },
 }
 
@@ -205,7 +226,8 @@ export async function verifySignature(
  *
  * `proof` may be a single proof or a proof set; each proof is verified against the document
  * without its `proof` member and all of them must be valid. A proof is dispatched on its type:
- *   - `DataIntegrityProof` (VC Data Integrity 1.0) with the `eddsa-jcs-2022` or `mldsa44-jcs-2024` cryptosuite
+ *   - `DataIntegrityProof` (VC Data Integrity 1.0) with the `eddsa-jcs-2022`,
+ *     `mldsa44-jcs-2024` or `mldsa65-jcs-2024` cryptosuite
  *   - `Ed25519Signature2020` / `Ed25519Signature2018` Linked Data Proofs
  *
  * @param vc              The credential or presentation as a JSON-LD object.
@@ -364,7 +386,7 @@ async function verifyLinkedDataProof(
  * Verifies a `DataIntegrityProof` secured with a supported JCS cryptosuite.
  *
  * ---------------------------------------------------------------------------
- * DataIntegrityProof / eddsa-jcs-2022 and mldsa44-jcs-2024 verification
+ * DataIntegrityProof / eddsa-jcs-2022, mldsa44-jcs-2024 and mldsa65-jcs-2024 verification
  * (W3C VC Data Integrity 1.0 §4.4, EdDSA Cryptosuites v1.0 §3.3,
  *  Quantum-Resistant Cryptosuites v1.0 §3.1)
  *
@@ -373,12 +395,14 @@ async function verifyLinkedDataProof(
  *   2. proofConfig = proof without proofValue; the document is bound to the proof `@context`
  *      when one is present (the document `@context` must start with it)
  *   3. transformedDocument = JCS(document without proof), canonicalProofConfig = JCS(proofConfig)
- *   4. hashData = SHA-256(canonicalProofConfig) || SHA-256(transformedDocument)
+ *   4. hashData = H(canonicalProofConfig) || H(transformedDocument), where H is the hash of the
+ *      suite: SHA-384 for mldsa65-jcs-2024, SHA-256 for the others
  *   5. Decode proofValue from the multibase the suite mandates (base58-btc `z` for EdDSA,
- *      base64url `u` for ML-DSA) into a signature of the suite's length (64 / 2420 bytes)
+ *      base64url `u` for ML-DSA) into a signature of the suite's length
+ *      (64 / 2420 / 3309 bytes)
  *   6. Resolve the verification method, check it is authorised for `proofPurpose` in the
  *      controller DID document and holds a key of the suite's algorithm
- *   7. Verify the signature over hashData (Ed25519, or ML-DSA-44 pure mode with an empty context)
+ *   7. Verify the signature over hashData (Ed25519, or ML-DSA pure mode with an empty context)
  *
  * The JCS cryptosuites never expand the document as JSON-LD, so no context is fetched.
  *
@@ -440,7 +464,10 @@ async function verifyDataIntegrityProof(
   if (!transformedDocument || !canonicalProofConfig) {
     return invalid('Failed to canonicalize the document for verification')
   }
-  const verifyData = concatBytes(hash('SHA256', canonicalProofConfig), hash('SHA256', transformedDocument))
+  const verifyData = concatBytes(
+    hash(suite.hashAlgorithm, canonicalProofConfig),
+    hash(suite.hashAlgorithm, transformedDocument),
+  )
 
   const publicKey = await resolveAuthorizedPublicKey(
     verificationMethodId,
@@ -573,9 +600,9 @@ async function resolveVerificationMethod(
  *
  * Supports:
  *   - `publicKeyMultibase` in base58-btc (`z`) or base64url (`u`), as a Multikey (multicodec header
- *     `0xed01` Ed25519, `0x9024` ML-DSA-44) or as a bare 32-byte Ed25519 key
+ *     `0xed01` Ed25519, `0x9024` ML-DSA-44, `0x9124` ML-DSA-65) or as a bare 32-byte Ed25519 key
  *   - `publicKeyBase58` (Ed25519)
- *   - `publicKeyJwk`: OKP/Ed25519 (`x`) or AKP/ML-DSA-44 (`pub`, RFC 9964)
+ *   - `publicKeyJwk`: OKP/Ed25519 (`x`) or AKP/ML-DSA-44 and AKP/ML-DSA-65 (`pub`, RFC 9964)
  */
 function extractPublicKey(vm: VerificationMethod, logger: IVerreLogger): PublicKey | null {
   const verificationMethodId = vm.id
@@ -634,12 +661,13 @@ function extractPublicKey(vm: VerificationMethod, logger: IVerreLogger): PublicK
   if (vm.publicKeyJwk && typeof vm.publicKeyJwk === 'object') {
     const jwk = vm.publicKeyJwk as Record<string, unknown>
     if (jwk.kty === 'AKP') {
-      if (jwk.alg !== 'ML-DSA-44' || typeof jwk.pub !== 'string') {
+      const keyType = AKP_KEY_TYPES.find(type => type === jwk.alg)
+      if (!keyType || typeof jwk.pub !== 'string') {
         logger.debug('Unsupported AKP key', { verificationMethodId, alg: jwk.alg })
         return null
       }
       const pub = jwk.pub
-      return keyOf('ML-DSA-44', () => decodeBase64url(pub))
+      return keyOf(keyType, () => decodeBase64url(pub))
     }
     if (jwk.x && typeof jwk.x === 'string' && (jwk.crv === undefined || jwk.crv === 'Ed25519')) {
       const x = jwk.x

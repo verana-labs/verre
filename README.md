@@ -25,9 +25,10 @@ VerRe verifies JSON-LD credentials, and the linked presentations that carry them
 | ------------------------------------------------------------ | ----------------------- | ------------------------------------ |
 | `DataIntegrityProof` with the `eddsa-jcs-2022` cryptosuite | VC Data Model 1.1 & 2.0 | JCS (RFC 8785), no context retrieval |
 | `DataIntegrityProof` with the `mldsa44-jcs-2024` cryptosuite (ML-DSA-44, FIPS 204) | VC Data Model 1.1 & 2.0 | JCS (RFC 8785), no context retrieval |
+| `DataIntegrityProof` with the `mldsa65-jcs-2024` cryptosuite (ML-DSA-65, FIPS 204) | VC Data Model 1.1 & 2.0 | JCS (RFC 8785), no context retrieval |
 | `Ed25519Signature2020` / `Ed25519Signature2018`          | VC Data Model 1.1       | RDF Dataset (URDNA2015)              |
 
-Verification method keys are read from `publicKeyMultibase` (Multikey in base58-btc `z` or base64url `u`, multicodec `0xed01` Ed25519 / `0x1210` ML-DSA-44), `publicKeyBase58` or `publicKeyJwk` (OKP Ed25519, or AKP ML-DSA-44 per RFC 9964). The key algorithm must match the proof's suite.
+Verification method keys are read from `publicKeyMultibase` (Multikey in base58-btc `z` or base64url `u`, multicodec `0xed01` Ed25519 / `0x1210` ML-DSA-44 / `0x1211` ML-DSA-65), `publicKeyBase58` or `publicKeyJwk` (OKP Ed25519, or AKP ML-DSA-44 / ML-DSA-65 per RFC 9964). The key algorithm must match the proof's suite.
 
 A proof is accepted only when its `verificationMethod` is listed in the DID document under the relationship named by its `proofPurpose`: `assertionMethod` for credentials, `authentication` (or `assertionMethod`) for presentations. Credentials may declare their validity with `validFrom` / `validUntil` (2.0) or `issuanceDate` / `expirationDate` (1.1).
 

@@ -264,7 +264,7 @@ describe('DataIntegrityProof (mldsa44-jcs-2024) verification', () => {
             id: mldsaVmId,
             type: 'JsonWebKey',
             controller: did,
-            publicKeyJwk: { kty: 'AKP', alg: 'ML-DSA-65', pub: base64urlnopad.encode(mldsaKeys.publicKey) },
+            publicKeyJwk: { kty: 'AKP', alg: 'ML-DSA-87', pub: base64urlnopad.encode(mldsaKeys.publicKey) },
           },
         ],
       },
@@ -301,9 +301,9 @@ describe('DataIntegrityProof (mldsa44-jcs-2024) verification', () => {
   })
 
   it('still rejects a cryptosuite it does not know', async () => {
-    const proof = { ...signMldsa(unsecuredCredential, mldsaProofOptions), cryptosuite: 'mldsa65-jcs-2024' }
+    const proof = { ...signMldsa(unsecuredCredential, mldsaProofOptions), cryptosuite: 'mldsa87-jcs-2024' }
     const { result, error } = await verify(secure(proof), resolver)
     expect(result).toBe(false)
-    expect(error).toBe('Unsupported cryptosuite: mldsa65-jcs-2024')
+    expect(error).toBe('Unsupported cryptosuite: mldsa87-jcs-2024')
   })
 })
