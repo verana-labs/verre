@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.3](https://github.com/verana-labs/verre/compare/v0.4.2...v0.4.3) (2026-12-17)
+
+
+### Features
+
+* verify mldsa65-jcs-2024 Data Integrity proofs ([#146](https://github.com/verana-labs/verre/issues/146)) ([79f329d](https://github.com/verana-labs/verre/commit/79f329da4675839c163a26738d0169e96c0c749f))
+
 ## [0.4.2](https://github.com/verana-labs/verre/compare/v0.4.1...v0.4.2) (2026-11-26)
 
 
