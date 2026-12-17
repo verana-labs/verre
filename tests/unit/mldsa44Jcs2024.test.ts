@@ -3,27 +3,11 @@ import { sha256 } from '@noble/hashes/sha2'
 import { concatBytes } from '@noble/hashes/utils'
 import { ml_dsa44 } from '@noble/post-quantum/ml-dsa.js'
 import { base58, base64urlnopad } from '@scure/base'
-import _canonicalize from 'canonicalize'
-import { Resolver } from 'did-resolver'
 import { describe, expect, it } from 'vitest'
 
-import { IVerreLogger, TrustErrorCode } from '../../src/types'
-import { verifySignature } from '../../src/utils/verifier'
+import { TrustErrorCode } from '../../src/types'
+import { canonicalize, resolverFor, verify } from '../__mocks__'
 
-const canonicalize = ((_canonicalize as any).default ?? _canonicalize) as (input: unknown) => string
-
-type Document = Parameters<typeof verifySignature>[0]
-const silentLogger: IVerreLogger = { debug() {}, info() {}, warn() {}, error() {} }
-
-const resolverFor = (documents: Record<string, unknown>) =>
-  ({
-    resolve: async (did: string) =>
-      documents[did]
-        ? { didResolutionMetadata: {}, didDocumentMetadata: {}, didDocument: documents[did] }
-        : { didResolutionMetadata: { error: 'notFound' }, didDocumentMetadata: {}, didDocument: null },
-  }) as unknown as Resolver
-const verify = (document: unknown, resolver: Resolver) =>
-  verifySignature(document as Document, resolver, silentLogger)
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value))
 
 // Deterministic keys: a 32-byte ML-DSA-44 seed and an Ed25519 secret key
@@ -264,7 +248,7 @@ describe('DataIntegrityProof (mldsa44-jcs-2024) verification', () => {
             id: mldsaVmId,
             type: 'JsonWebKey',
             controller: did,
-            publicKeyJwk: { kty: 'AKP', alg: 'ML-DSA-65', pub: base64urlnopad.encode(mldsaKeys.publicKey) },
+            publicKeyJwk: { kty: 'AKP', alg: 'ML-DSA-87', pub: base64urlnopad.encode(mldsaKeys.publicKey) },
           },
         ],
       },
@@ -301,9 +285,9 @@ describe('DataIntegrityProof (mldsa44-jcs-2024) verification', () => {
   })
 
   it('still rejects a cryptosuite it does not know', async () => {
-    const proof = { ...signMldsa(unsecuredCredential, mldsaProofOptions), cryptosuite: 'mldsa65-jcs-2024' }
+    const proof = { ...signMldsa(unsecuredCredential, mldsaProofOptions), cryptosuite: 'mldsa87-jcs-2024' }
     const { result, error } = await verify(secure(proof), resolver)
     expect(result).toBe(false)
-    expect(error).toBe('Unsupported cryptosuite: mldsa65-jcs-2024')
+    expect(error).toBe('Unsupported cryptosuite: mldsa87-jcs-2024')
   })
 })
