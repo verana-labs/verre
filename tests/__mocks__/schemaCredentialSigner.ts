@@ -2,9 +2,8 @@ import { ed25519 } from '@noble/curves/ed25519.js'
 import { sha256 } from '@noble/hashes/sha2'
 import { concatBytes } from '@noble/hashes/utils'
 import { base58 } from '@scure/base'
-import _canonicalize from 'canonicalize'
 
-const canonicalize = ((_canonicalize as any).default ?? _canonicalize) as (input: unknown) => string
+import { canonicalize } from './signatureVerification'
 
 // A test Ecosystem that issues JSON Schema Credentials with a real eddsa-jcs-2022 proof, for the
 // resolutions that verify signatures for real ([TR-3]). The key is fixed so fixtures are stable.

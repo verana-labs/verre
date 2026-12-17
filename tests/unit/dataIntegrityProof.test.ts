@@ -2,39 +2,27 @@ import { ed25519 } from '@noble/curves/ed25519.js'
 import { sha256 } from '@noble/hashes/sha2'
 import { concatBytes, randomBytes } from '@noble/hashes/utils'
 import { base58 } from '@scure/base'
-import _canonicalize from 'canonicalize'
 import { Resolver } from 'did-resolver'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { IVerreLogger, TrustErrorCode } from '../../src/types'
-import { verifySignature } from '../../src/utils/verifier'
+import { TrustErrorCode } from '../../src/types'
 import {
+  canonicalize,
   integrationDidDoc,
   linkedVpService,
+  resolverFor,
   vcdm2Did,
   vcdm2DidDocument,
   vcdm2OrgVp,
   vcdm2ServiceVp,
   vcdm2VerificationMethodId,
+  verify as verifyWith,
 } from '../__mocks__'
 
-const canonicalize = ((_canonicalize as any).default ?? _canonicalize) as (input: unknown) => string
-
-type Document = Parameters<typeof verifySignature>[0]
-const silentLogger: IVerreLogger = { debug() {}, info() {}, warn() {}, error() {} }
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value))
 
-const resolverFor = (documents: Record<string, unknown>) =>
-  ({
-    resolve: async (did: string) =>
-      documents[did]
-        ? { didResolutionMetadata: {}, didDocumentMetadata: {}, didDocument: documents[did] }
-        : { didResolutionMetadata: { error: 'notFound' }, didDocumentMetadata: {}, didDocument: null },
-  }) as unknown as Resolver
-
 const fixtureResolver = resolverFor({ [vcdm2Did]: vcdm2DidDocument })
-const verify = (document: unknown, resolver: Resolver = fixtureResolver) =>
-  verifySignature(document as Document, resolver, silentLogger)
+const verify = (document: unknown, resolver: Resolver = fixtureResolver) => verifyWith(document, resolver)
 
 // A minimal eddsa-jcs-2022 signer (VC Data Integrity EdDSA Cryptosuites §3.3) for the variants the
 // credo-signed fixtures cannot express. Its output is trusted because the same verifier accepts the

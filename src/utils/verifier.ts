@@ -95,7 +95,6 @@ const DATA_INTEGRITY_CRYPTOSUITES: Record<string, JcsCryptosuite> = {
     proofValueMultibase: 'u',
     verify: (signature, data, publicKey) => ml_dsa44.verify(signature, data, publicKey),
   },
-  // The ML-DSA-65 suites, unlike the ML-DSA-44 ones, hash with SHA-384
   'mldsa65-jcs-2024': {
     name: 'mldsa65-jcs-2024',
     keyType: 'ML-DSA-65',
@@ -395,11 +394,10 @@ async function verifyLinkedDataProof(
  *   2. proofConfig = proof without proofValue; the document is bound to the proof `@context`
  *      when one is present (the document `@context` must start with it)
  *   3. transformedDocument = JCS(document without proof), canonicalProofConfig = JCS(proofConfig)
- *   4. hashData = H(canonicalProofConfig) || H(transformedDocument), where H is the hash of the
- *      suite: SHA-384 for mldsa65-jcs-2024, SHA-256 for the others
- *   5. Decode proofValue from the multibase the suite mandates (base58-btc `z` for EdDSA,
- *      base64url `u` for ML-DSA) into a signature of the suite's length
- *      (64 / 2420 / 3309 bytes)
+ *   4. hashData = H(canonicalProofConfig) || H(transformedDocument), where H is the
+ *      suite's `hashAlgorithm`
+ *   5. Decode proofValue from the suite's `proofValueMultibase` into a signature of its
+ *      `signatureLength`
  *   6. Resolve the verification method, check it is authorised for `proofPurpose` in the
  *      controller DID document and holds a key of the suite's algorithm
  *   7. Verify the signature over hashData (Ed25519, or ML-DSA pure mode with an empty context)

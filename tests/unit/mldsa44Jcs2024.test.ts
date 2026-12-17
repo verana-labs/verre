@@ -3,27 +3,11 @@ import { sha256 } from '@noble/hashes/sha2'
 import { concatBytes } from '@noble/hashes/utils'
 import { ml_dsa44 } from '@noble/post-quantum/ml-dsa.js'
 import { base58, base64urlnopad } from '@scure/base'
-import _canonicalize from 'canonicalize'
-import { Resolver } from 'did-resolver'
 import { describe, expect, it } from 'vitest'
 
-import { IVerreLogger, TrustErrorCode } from '../../src/types'
-import { verifySignature } from '../../src/utils/verifier'
+import { TrustErrorCode } from '../../src/types'
+import { canonicalize, resolverFor, verify } from '../__mocks__'
 
-const canonicalize = ((_canonicalize as any).default ?? _canonicalize) as (input: unknown) => string
-
-type Document = Parameters<typeof verifySignature>[0]
-const silentLogger: IVerreLogger = { debug() {}, info() {}, warn() {}, error() {} }
-
-const resolverFor = (documents: Record<string, unknown>) =>
-  ({
-    resolve: async (did: string) =>
-      documents[did]
-        ? { didResolutionMetadata: {}, didDocumentMetadata: {}, didDocument: documents[did] }
-        : { didResolutionMetadata: { error: 'notFound' }, didDocumentMetadata: {}, didDocument: null },
-  }) as unknown as Resolver
-const verify = (document: unknown, resolver: Resolver) =>
-  verifySignature(document as Document, resolver, silentLogger)
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value))
 
 // Deterministic keys: a 32-byte ML-DSA-44 seed and an Ed25519 secret key

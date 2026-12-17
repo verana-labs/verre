@@ -2,37 +2,23 @@ import { sha256, sha384 } from '@noble/hashes/sha2'
 import { concatBytes } from '@noble/hashes/utils'
 import { ml_dsa44, ml_dsa65 } from '@noble/post-quantum/ml-dsa.js'
 import { base58, base64urlnopad } from '@scure/base'
-import _canonicalize from 'canonicalize'
-import { Resolver } from 'did-resolver'
 import { describe, expect, it } from 'vitest'
 
-import { IVerreLogger } from '../../src/types'
-import { verifySignature } from '../../src/utils/verifier'
+import { canonicalize, resolverFor, verify } from '../__mocks__'
 // W3C Quantum-Resistant Cryptosuites test vector, unmodified:
 // https://github.com/w3c/vc-di-quantum-resistant/blob/main/testVectors/mldsa65-jcs-2024/signed-mldsa65-jcs-2024.json
 import w3cSignedCredential from '../__mocks__/signed-mldsa65-jcs-2024.json'
 
-const canonicalize = ((_canonicalize as any).default ?? _canonicalize) as (input: unknown) => string
-
-type Document = Parameters<typeof verifySignature>[0]
-const silentLogger: IVerreLogger = { debug() {}, info() {}, warn() {}, error() {} }
-
 /** A resolver of a single DID whose verification methods are all authorized for both proof purposes */
 const resolverOf = (did: string, verificationMethod: { id: string; [key: string]: unknown }[]) =>
-  ({
-    resolve: async () => ({
-      didResolutionMetadata: {},
-      didDocumentMetadata: {},
-      didDocument: {
-        id: did,
-        verificationMethod: verificationMethod.map(vm => ({ controller: did, ...vm })),
-        assertionMethod: verificationMethod.map(vm => vm.id),
-        authentication: verificationMethod.map(vm => vm.id),
-      },
-    }),
-  }) as unknown as Resolver
-const verify = (document: unknown, resolver: Resolver) =>
-  verifySignature(document as Document, resolver, silentLogger)
+  resolverFor({
+    [did]: {
+      id: did,
+      verificationMethod: verificationMethod.map(vm => ({ controller: did, ...vm })),
+      assertionMethod: verificationMethod.map(vm => vm.id),
+      authentication: verificationMethod.map(vm => vm.id),
+    },
+  })
 
 // Deterministic keys, from 32-byte seeds
 const mldsa65Keys = ml_dsa65.keygen(new Uint8Array(32).fill(7))
