@@ -2,11 +2,13 @@
 
 import { vi } from 'vitest'
 
-type MockResponse = {
+export type MockResponse = {
   ok: boolean
   status?: number
   data: any
 }
+
+export const ok = (data: unknown) => ({ ok: true, status: 200, data })
 
 type MockConfig = {
   [url: string]: MockResponse

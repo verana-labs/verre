@@ -13,7 +13,17 @@ import {
   mockW3cJsonSchemaV2,
   mockHolderParticipant,
   mockServiceSchemaSelfIssued,
+  ok,
+  participantListUrl,
+  W3C_META_URL,
 } from '../__mocks__'
+
+// the schema documents of the d6a1950112a2 service credential fixture
+const serviceSchemaMocks = {
+  'https://d6a1950112a2.ngrok-free.app/vt/schemas-example-service-jsc.json': ok(jsCredentialService),
+  [W3C_META_URL]: ok(mockW3cJsonSchemaV2),
+  'https://d6a1950112a2.ngrok-free.app/vt/cs/v1/js/ecs-service': ok(ecsService),
+}
 
 describe('Credential Validator', () => {
   describe('resolver method in mocked environment', () => {
@@ -33,29 +43,10 @@ describe('Credential Validator', () => {
     })
 
     it('should work correctly when the issuer is equal to "did" over testing network.', async () => {
-      // mocked data
       fetchMocker.setMockResponses({
-        'https://d6a1950112a2.ngrok-free.app/vt/schemas-example-service-jsc.json': {
-          ok: true,
-          status: 200,
-          data: jsCredentialService,
-        },
-        'https://www.w3.org/ns/credentials/json-schema/v2.json': {
-          ok: true,
-          status: 200,
-          data: mockW3cJsonSchemaV2,
-        },
-        'https://d6a1950112a2.ngrok-free.app/vt/cs/v1/js/ecs-service': {
-          ok: true,
-          status: 200,
-          data: ecsService,
-        },
+        ...serviceSchemaMocks,
         'https://d6a1950112a2.ngrok-free.app/v4/participant/list?did=did%3Aweb%3Ad6a1950112a2.ngrok-free.app&role=ISSUER&schema_id=ecs-service&when=2025-11-19T15%3A52%3A45.519Z':
-          {
-            ok: true,
-            status: 200,
-            data: mockParticipant,
-          },
+          ok(mockParticipant),
       })
 
       // Execute method under test
@@ -67,29 +58,10 @@ describe('Credential Validator', () => {
     })
 
     it('cannot verify a Participant for a schema outside a registry', async () => {
-      // mocked data
       fetchMocker.setMockResponses({
-        'https://d6a1950112a2.ngrok-free.app/vt/schemas-example-service-jsc.json': {
-          ok: true,
-          status: 200,
-          data: jsCredentialService,
-        },
-        'https://www.w3.org/ns/credentials/json-schema/v2.json': {
-          ok: true,
-          status: 200,
-          data: mockW3cJsonSchemaV2,
-        },
-        'https://d6a1950112a2.ngrok-free.app/vt/cs/v1/js/ecs-service': {
-          ok: true,
-          status: 200,
-          data: ecsService,
-        },
+        ...serviceSchemaMocks,
         'https://d6a1950112a2.ngrok-free.app/v4/participant/list?did=did%3Aweb%3Ad6a1950112a2.ngrok-free.app&role=HOLDER&schema_id=ecs-service&when=2025-11-20T00%3A22%3A56.885Z':
-          {
-            ok: true,
-            status: 200,
-            data: mockHolderParticipant,
-          },
+          ok(mockHolderParticipant),
       })
 
       const result = await verifyParticipant({
@@ -105,7 +77,6 @@ describe('Credential Validator', () => {
     })
 
     describe('[TR-3] the JSON Schema Credential proof', () => {
-      const IDX = 'https://idx.testnet.verana.network'
       const options = {
         did: 'did:web:issuer.example',
         jsonSchemaCredentialId: 'https://ecs-trust-registry/service-credential-schema-credential.json',
@@ -113,7 +84,7 @@ describe('Credential Validator', () => {
         verifiablePublicRegistries,
         role: ParticipantRole.ISSUER,
       }
-      const participantsUrl = `${IDX}/v4/participant/list?did=${encodeURIComponent(options.did)}&role=ISSUER&schema_id=12345678&when=${encodeURIComponent(options.issuanceDate)}`
+      const participantsUrl = participantListUrl(options.did, 'ISSUER', 12345678, options.issuanceDate)
       const requestedParticipants = () =>
         (global.fetch as unknown as { mock: { calls: string[][] } }).mock.calls
           .map(c => c[0])
@@ -121,8 +92,8 @@ describe('Credential Validator', () => {
 
       beforeEach(() => {
         fetchMocker.setMockResponses({
-          [options.jsonSchemaCredentialId]: { ok: true, status: 200, data: mockServiceSchemaSelfIssued },
-          [participantsUrl]: { ok: true, status: 200, data: mockParticipant },
+          [options.jsonSchemaCredentialId]: ok(mockServiceSchemaSelfIssued),
+          [participantsUrl]: ok(mockParticipant),
         })
       })
 

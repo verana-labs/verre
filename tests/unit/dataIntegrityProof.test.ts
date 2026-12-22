@@ -1,5 +1,4 @@
 import { ed25519 } from '@noble/curves/ed25519.js'
-import { sha256 } from '@noble/hashes/sha2'
 import { concatBytes, randomBytes } from '@noble/hashes/utils'
 import { base58 } from '@scure/base'
 import { Resolver } from 'did-resolver'
@@ -7,8 +6,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { TrustErrorCode } from '../../src/types'
 import {
-  canonicalize,
+  clone,
   integrationDidDoc,
+  jcsProof,
   linkedVpService,
   resolverFor,
   vcdm2Did,
@@ -18,8 +18,6 @@ import {
   vcdm2VerificationMethodId,
   verify as verifyWith,
 } from '../__mocks__'
-
-const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value))
 
 const fixtureResolver = resolverFor({ [vcdm2Did]: vcdm2DidDocument })
 const verify = (document: unknown, resolver: Resolver = fixtureResolver) => verifyWith(document, resolver)
@@ -64,11 +62,8 @@ const unsecuredCredential = {
   credentialSubject: { id: 'did:example:subject' },
 }
 
-const signJcs = (unsecured: Record<string, unknown>, proofOptions: Record<string, unknown>) => {
-  const proofConfig = { ...proofOptions, '@context': unsecured['@context'] }
-  const hashData = concatBytes(sha256(canonicalize(proofConfig)), sha256(canonicalize(unsecured)))
-  return { ...proofConfig, proofValue: `z${base58.encode(ed25519.sign(hashData, secretKey))}` }
-}
+const signJcs = (unsecured: Record<string, unknown>, proofOptions: Record<string, unknown>) =>
+  jcsProof(unsecured, proofOptions, { sign: data => ed25519.sign(data, secretKey), multibase: 'z' })
 const secure = (proof: unknown, unsecured: Record<string, unknown> = unsecuredCredential) => ({
   ...unsecured,
   proof,
