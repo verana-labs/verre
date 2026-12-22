@@ -13,6 +13,9 @@ export const W3C_META_URL = 'https://www.w3.org/ns/credentials/json-schema/v2.js
 // the digestSRI of the bundled W3C meta-schema, as the Verifiable Trust JSON Schema Credentials pin it
 export const W3C_META_DIGEST = 'sha384-FdPKzKLFNWo+3ZqV9vjuY8aNQk+636lvGRKKNzAfy93Q9jf+lNHD8j91g/KHWCBX'
 
+// computed once, so that every fixture credential expires at the same instant
+const EXPIRES_AT = new Date(new Date().setFullYear(new Date().getFullYear() + 5)).toISOString()
+
 export const participantListUrl = (did: string, role: string, schemaId: number, when = ANCHORED_AT) =>
   `${IDX}/v4/participant/list?did=${encodeURIComponent(did)}&role=${role}&schema_id=${schemaId}&when=${encodeURIComponent(when)}`
 
@@ -97,7 +100,7 @@ export const createVerifiableCredential = (
   id: 'https://example.tr/credentials/OrganizationJsonSchemaCredential',
   issuer,
   issuanceDate: '2024-02-08T18:38:46+01:00',
-  expirationDate: new Date(new Date().setFullYear(new Date().getFullYear() + 5)).toISOString(),
+  expirationDate: EXPIRES_AT,
   type: ['VerifiableCredential', 'JsonSchemaCredential'],
   credentialSubject: {
     ...credentialSubject,

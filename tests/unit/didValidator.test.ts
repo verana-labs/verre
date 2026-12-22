@@ -63,6 +63,7 @@ const ALL_ANCHOR_MOCKS = anchorMocks(
   [
     mockServiceVcSelfIssued.verifiableCredential[0],
     mockOrgVc.verifiableCredential[0],
+    mockOrgVcWithoutIssuer.verifiableCredential[0],
     mockServiceExtIssuerVc.verifiableCredential[0],
   ],
 )
