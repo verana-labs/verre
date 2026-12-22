@@ -48,8 +48,8 @@ importers:
         specifier: ^4.10.2
         version: 4.10.2
       web-did-resolver:
-        specifier: ^2.0.29
-        version: 2.0.30
+        specifier: ^3.2.0
+        version: 3.2.0
     devDependencies:
       '@credo-ts/askar':
         specifier: ^0.7.0
@@ -1683,6 +1683,9 @@ packages:
 
   did-resolver@4.1.0:
     resolution: {integrity: sha512-S6fWHvCXkZg2IhS4RcVHxwuyVejPR7c+a4Go0xbQ9ps5kILa8viiYQgrM4gfTyeTjJ0ekgJH9gk/BawTpmkbZA==}
+
+  did-resolver@6.0.0:
+    resolution: {integrity: sha512-qYlNpucsgfBE0foIqlnEjLx7ZvMTUOkPeIjOhVKPJKm4h8afFNS78zDLbiJPZ2yvY3Z7C79FW1UHSRyehRCpOg==}
 
   didwebvh-ts@2.7.4:
     resolution: {integrity: sha512-4AH4xITOgEQ7EfqGDm3ZgtzD8Rt44xj1z1mZ0YrWZnr5RUaNt30BSMn46HrOt58Ydd03EETNF+jCT4c9qNCy7g==}
@@ -3444,11 +3447,12 @@ packages:
       jsdom:
         optional: true
 
-  web-did-resolver@2.0.30:
-    resolution: {integrity: sha512-lsv0T+y/zD1bEVkcNfcppk4hQXBlqqoXfYcRG4183Yv53FkY29HNPGErwkNI/AG+lxxsUIR77JqS6pn9uHw/Vw==}
-
   web-did-resolver@2.0.32:
     resolution: {integrity: sha512-L91/ApTmDjgzS0UDstTKn3kN/1hlQBnVcUN8K29e3xhVBpPktHYC6uvVAQ8ohbIg9D6wrrbaBQvfRArDxgJG2g==}
+
+  web-did-resolver@3.2.0:
+    resolution: {integrity: sha512-DclShDbyFGnUuk17Is+hdBPsBbQRiZfcp6sEBS+4y8DeYN+sXnxYJPpdcgbLoNZHGYNoj12MR7MgO/j4VUrdFw==}
+    engines: {node: '>=22'}
 
   web-streams-polyfill@3.3.3:
     resolution: {integrity: sha512-d2JWLCivmZYTSIoge9MsgFCZrt571BikcWGYkjC1khllbTeDlGqZ2D8vD8E/lJa8WGWbb7Plm8/XJYV7IJHZZw==}
@@ -5252,6 +5256,8 @@ snapshots:
     optional: true
 
   did-resolver@4.1.0: {}
+
+  did-resolver@6.0.0: {}
 
   didwebvh-ts@2.7.4:
     dependencies:
@@ -7260,19 +7266,16 @@ snapshots:
       - tsx
       - yaml
 
-  web-did-resolver@2.0.30:
-    dependencies:
-      cross-fetch: 4.1.0
-      did-resolver: 4.1.0
-    transitivePeerDependencies:
-      - encoding
-
   web-did-resolver@2.0.32:
     dependencies:
       cross-fetch: 4.1.0
       did-resolver: 4.1.0
     transitivePeerDependencies:
       - encoding
+
+  web-did-resolver@3.2.0:
+    dependencies:
+      did-resolver: 6.0.0
 
   web-streams-polyfill@3.3.3: {}
 

@@ -6,7 +6,7 @@ import type {
   W3cCredentialSubject,
 } from '@credo-ts/core'
 
-import { DIDDocument, Resolver, Service } from 'did-resolver'
+import { DIDDocument, DIDResolutionResult, Resolver, Service } from 'did-resolver'
 
 import { resolverInstance } from '../libraries/index.js'
 import {
@@ -424,6 +424,12 @@ async function processDidDocument(
           service = resolution.service
           serviceProvider = resolution.serviceProvider
           delegatedExpiresAtTime = resolution.expiresAtTime
+          if (!resolution.verified && resolution.metadata?.errorCode) {
+            return {
+              errorCode: resolution.metadata.errorCode,
+              errorMessage: resolution.metadata.errorMessage ?? `Issuer ${credential.issuer} is not trusted`,
+            }
+          }
         }
         return undefined
       } catch (error) {
@@ -497,9 +503,19 @@ function firstEndpoint(service: Service): string {
  * @returns A promise resolving to the resolution result.
  */
 async function retrieveDidDocument(did: string, didResolver?: Resolver): Promise<DIDDocument> {
-  const resolutionResult = await (didResolver?.resolve(did) ?? resolverInstance.resolve(did))
+  let resolutionResult: DIDResolutionResult
+  try {
+    resolutionResult = await (didResolver?.resolve(did) ?? resolverInstance.resolve(did))
+  } catch (error) {
+    throw new TrustError(TrustErrorCode.UNAVAILABLE, `DID resolution failed for ${did}: ${error}`)
+  }
   const didDocument = resolutionResult?.didDocument
-  if (!didDocument) throw new TrustError(TrustErrorCode.NOT_FOUND, `DID resolution failed for ${did}`)
+  if (!didDocument) {
+    const { error, message } = resolutionResult?.didResolutionMetadata ?? {}
+    // a peer that does not answer is not a failed check, so the caller can retry it
+    const code = error === 'internalError' ? TrustErrorCode.UNAVAILABLE : TrustErrorCode.NOT_FOUND
+    throw new TrustError(code, `DID resolution failed for ${did}${message ? `: ${message}` : ''}`)
+  }
   return didDocument
 }
 

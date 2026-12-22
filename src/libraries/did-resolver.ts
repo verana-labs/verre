@@ -1,7 +1,10 @@
 import { ed25519 } from '@noble/curves/ed25519.js'
 import { DIDResolutionOptions, DIDResolutionResult, DIDResolver, Resolver } from 'did-resolver'
 import { resolveDID as resolveWebVh } from 'didwebvh-ts'
-import * as didWeb from 'web-did-resolver'
+import { getResolver as getWebResolver, WebDidFetch } from 'web-did-resolver'
+
+import { TrustErrorCode } from '../types.js'
+import { fetchFailureCode } from '../utils/helper.js'
 
 const ed25519Verifier = {
   async verify(signature: Uint8Array, message: Uint8Array, publicKey: Uint8Array): Promise<boolean> {
@@ -9,12 +12,36 @@ const ed25519Verifier = {
   },
 }
 
+// A peer that does not answer gives `internalError`, so `retrieveDidDocument` reports it as UNAVAILABLE.
+const webDidResolver: DIDResolver = async (did, parsed, resolver, options): Promise<DIDResolutionResult> => {
+  let unavailable = false
+  const fetch: WebDidFetch = async (url, init) => {
+    try {
+      const response = await globalThis.fetch(url, init)
+      unavailable = !response.ok && fetchFailureCode(response.status) === TrustErrorCode.UNAVAILABLE
+      return response
+    } catch (error) {
+      unavailable = true
+      throw error
+    }
+  }
+  // web-did-resolver 3 types its result with did-resolver 6, whose `@context` is wider than in version 4.
+  const result = (await getWebResolver({ fetch }).web(did, parsed, resolver, options)) as DIDResolutionResult
+  if (result.didDocument || !unavailable) return result
+  return { ...result, didResolutionMetadata: { ...result.didResolutionMetadata, error: 'internalError' } }
+}
+
 const webVhDidResolver: DIDResolver = async (did: string): Promise<DIDResolutionResult> => {
   try {
     const result = await resolveWebVh(did, { verifier: ed25519Verifier })
     if (result.meta?.error || !result.doc) {
+      const detail = result.meta?.problemDetails?.detail ?? ''
+      const status = /HTTP error! status: (\d+)/.exec(detail)?.[1]
+      const unavailable = status
+        ? fetchFailureCode(Number(status)) === TrustErrorCode.UNAVAILABLE
+        : /fetch failed/.test(detail)
       return {
-        didResolutionMetadata: { error: 'notFound' },
+        didResolutionMetadata: { error: unavailable ? 'internalError' : 'notFound', message: detail },
         didDocument: null,
         didDocumentMetadata: result.meta ?? {},
       }
@@ -36,7 +63,7 @@ const webVhDidResolver: DIDResolver = async (did: string): Promise<DIDResolution
 }
 
 export const baseResolver = new Resolver({
-  ...didWeb.getResolver(),
+  web: webDidResolver,
   webvh: webVhDidResolver,
 })
 

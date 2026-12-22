@@ -240,14 +240,15 @@ import { Agent, AgentContext, InitConfig } from '@credo-ts/core'
 import { AskarModule } from '@credo-ts/askar'
 import { agentDependencies } from '@credo-ts/node'
 import { ariesAskar } from '@hyperledger/aries-askar-nodejs'
-import { Resolver } from 'did-resolver'
+import { Resolver, ResolverRegistry } from 'did-resolver'
 import * as didWeb from 'web-did-resolver'
 
 import { getAskarStoreConfig } from '../src/helpers'
 
 // Create the in-memory wallet config
 const walletConfig = getAskarStoreConfig('InMemoryTestAgent', { inMemory: true })
-const didResolver = new Resolver(didWeb.getResolver())
+// web-did-resolver 3 types its resolver with did-resolver 6
+const didResolver = new Resolver(didWeb.getResolver() as ResolverRegistry)
 
 // Agent initialization config
 const config: InitConfig = {
@@ -378,6 +379,8 @@ A trust resolution reads these remote documents:
 The cache keeps the newest copy of each document, also when the copy does not match the digest that one credential pins, because another credential can pin that copy. A document without a pinned `digestSRI` is served from the bundle or the cache as it is, so the caller must skip the digest check or verify the document in another way. VerRe never caches a failed fetch. Concurrent requests for one URL share one fetch. `clearSchemaCache()` empties the cache.
 
 A fetch that fails with a `429` status, a `5xx` status, or a network error gives the error code `unavailable`. The other failures keep the error code `invalid_request`. A caller can retry a resolution that failed with `unavailable`. A registry adapter reports its own failures, and VerRe does not map them.
+
+A DID document, or the issuer of a delegated service credential, that does not answer (a network error, a `429` status, or a `5xx` status) also gives `unavailable`. A DID document that is absent or invalid keeps `not_found`.
 
 ## Notes
 - The method supports ECS (Entity Credential Schema) identifiers such as `ORG`, `PERSONA`, `USER-AGENT`, `SERVICE`, and `BADGE`.
