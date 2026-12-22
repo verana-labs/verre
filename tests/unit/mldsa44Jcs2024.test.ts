@@ -1,14 +1,11 @@
 import { ed25519 } from '@noble/curves/ed25519.js'
-import { sha256 } from '@noble/hashes/sha2'
 import { concatBytes } from '@noble/hashes/utils'
 import { ml_dsa44 } from '@noble/post-quantum/ml-dsa.js'
 import { base58, base64urlnopad } from '@scure/base'
 import { describe, expect, it } from 'vitest'
 
 import { TrustErrorCode } from '../../src/types'
-import { canonicalize, resolverFor, verify } from '../__mocks__'
-
-const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value))
+import { clone, jcsProof, resolverFor, resolverOf, verify } from '../__mocks__'
 
 // Deterministic keys: a 32-byte ML-DSA-44 seed and an Ed25519 secret key
 const mldsaKeys = ml_dsa44.keygen(new Uint8Array(32).fill(7))
@@ -58,20 +55,13 @@ const eddsaProofOptions = {
   verificationMethod: ed25519VmId,
 }
 
-/** JCS hash data shared by eddsa-jcs-2022 and mldsa44-jcs-2024 */
-const hashData = (unsecured: Record<string, unknown>, proofConfig: Record<string, unknown>) =>
-  concatBytes(sha256(canonicalize(proofConfig)), sha256(canonicalize(unsecured)))
-
-const signMldsa = (unsecured: Record<string, unknown>, proofOptions: Record<string, unknown>) => {
-  const proofConfig = { ...proofOptions, '@context': unsecured['@context'] }
-  const signature = ml_dsa44.sign(hashData(unsecured, proofConfig), mldsaKeys.secretKey)
-  return { ...proofConfig, proofValue: `u${base64urlnopad.encode(signature)}` }
-}
-const signEddsa = (unsecured: Record<string, unknown>, proofOptions: Record<string, unknown>) => {
-  const proofConfig = { ...proofOptions, '@context': unsecured['@context'] }
-  const signature = ed25519.sign(hashData(unsecured, proofConfig), ed25519SecretKey)
-  return { ...proofConfig, proofValue: `z${base58.encode(signature)}` }
-}
+const signMldsa = (unsecured: Record<string, unknown>, proofOptions: Record<string, unknown>) =>
+  jcsProof(unsecured, proofOptions, {
+    sign: data => ml_dsa44.sign(data, mldsaKeys.secretKey),
+    multibase: 'u',
+  })
+const signEddsa = (unsecured: Record<string, unknown>, proofOptions: Record<string, unknown>) =>
+  jcsProof(unsecured, proofOptions, { sign: data => ed25519.sign(data, ed25519SecretKey), multibase: 'z' })
 const secure = (proof: unknown, unsecured: Record<string, unknown> = unsecuredCredential) => ({
   ...unsecured,
   proof,
@@ -196,19 +186,13 @@ describe('DataIntegrityProof (mldsa44-jcs-2024) verification', () => {
   })
 
   it('accepts the ML-DSA-44 key as an AKP JSON Web Key (RFC 9964)', async () => {
-    const jwkResolver = resolverFor({
-      [did]: {
-        ...didDocument,
-        verificationMethod: [
-          {
-            id: mldsaVmId,
-            type: 'JsonWebKey',
-            controller: did,
-            publicKeyJwk: { kty: 'AKP', alg: 'ML-DSA-44', pub: base64urlnopad.encode(mldsaKeys.publicKey) },
-          },
-        ],
+    const jwkResolver = resolverOf(did, [
+      {
+        id: mldsaVmId,
+        type: 'JsonWebKey',
+        publicKeyJwk: { kty: 'AKP', alg: 'ML-DSA-44', pub: base64urlnopad.encode(mldsaKeys.publicKey) },
       },
-    })
+    ])
     const { result, error } = await verify(
       secure(signMldsa(unsecuredCredential, mldsaProofOptions)),
       jwkResolver,
@@ -218,19 +202,13 @@ describe('DataIntegrityProof (mldsa44-jcs-2024) verification', () => {
   })
 
   it('accepts the ML-DSA-44 Multikey in base58-btc too, keyed on the multicodec header', async () => {
-    const base58Resolver = resolverFor({
-      [did]: {
-        ...didDocument,
-        verificationMethod: [
-          {
-            id: mldsaVmId,
-            type: 'Multikey',
-            controller: did,
-            publicKeyMultibase: `z${base58.encode(concatBytes(MLDSA44_MULTICODEC, mldsaKeys.publicKey))}`,
-          },
-        ],
+    const base58Resolver = resolverOf(did, [
+      {
+        id: mldsaVmId,
+        type: 'Multikey',
+        publicKeyMultibase: `z${base58.encode(concatBytes(MLDSA44_MULTICODEC, mldsaKeys.publicKey))}`,
       },
-    })
+    ])
     const { result, error } = await verify(
       secure(signMldsa(unsecuredCredential, mldsaProofOptions)),
       base58Resolver,
@@ -240,19 +218,13 @@ describe('DataIntegrityProof (mldsa44-jcs-2024) verification', () => {
   })
 
   it('rejects an AKP key of another parameter set', async () => {
-    const jwkResolver = resolverFor({
-      [did]: {
-        ...didDocument,
-        verificationMethod: [
-          {
-            id: mldsaVmId,
-            type: 'JsonWebKey',
-            controller: did,
-            publicKeyJwk: { kty: 'AKP', alg: 'ML-DSA-87', pub: base64urlnopad.encode(mldsaKeys.publicKey) },
-          },
-        ],
+    const jwkResolver = resolverOf(did, [
+      {
+        id: mldsaVmId,
+        type: 'JsonWebKey',
+        publicKeyJwk: { kty: 'AKP', alg: 'ML-DSA-87', pub: base64urlnopad.encode(mldsaKeys.publicKey) },
       },
-    })
+    ])
     const { result, error } = await verify(
       secure(signMldsa(unsecuredCredential, mldsaProofOptions)),
       jwkResolver,
@@ -262,20 +234,14 @@ describe('DataIntegrityProof (mldsa44-jcs-2024) verification', () => {
   })
 
   it('rejects an AKP key that is not 1312 bytes long', async () => {
-    const jwkResolver = resolverFor({
-      [did]: {
-        ...didDocument,
-        verificationMethod: [
-          {
-            id: mldsaVmId,
-            type: 'JsonWebKey',
-            controller: did,
-            // ML-DSA-44 named, ML-DSA-65 sized
-            publicKeyJwk: { kty: 'AKP', alg: 'ML-DSA-44', pub: base64urlnopad.encode(new Uint8Array(1952)) },
-          },
-        ],
+    const jwkResolver = resolverOf(did, [
+      {
+        id: mldsaVmId,
+        type: 'JsonWebKey',
+        // ML-DSA-44 named, ML-DSA-65 sized
+        publicKeyJwk: { kty: 'AKP', alg: 'ML-DSA-44', pub: base64urlnopad.encode(new Uint8Array(1952)) },
       },
-    })
+    ])
     const { result, error } = await verify(
       secure(signMldsa(unsecuredCredential, mldsaProofOptions)),
       jwkResolver,

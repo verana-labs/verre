@@ -1,9 +1,8 @@
 import { ed25519 } from '@noble/curves/ed25519.js'
-import { sha256 } from '@noble/hashes/sha2'
 import { concatBytes } from '@noble/hashes/utils'
 import { base58 } from '@scure/base'
 
-import { canonicalize } from './signatureVerification'
+import { jcsProof } from './signatureVerification'
 
 // A test Ecosystem that issues JSON Schema Credentials with a real eddsa-jcs-2022 proof, for the
 // resolutions that verify signatures for real ([TR-3]). The key is fixed so fixtures are stable.
@@ -41,15 +40,16 @@ export const ecosystemResolver = {
 export const signSchemaCredential = <T extends Record<string, unknown>>(credential: T): T => {
   const { proof: _placeholder, ...rest } = credential
   const unsecured = { ...rest, issuer: ecosystemDid }
-  const proofConfig = {
-    type: 'DataIntegrityProof',
-    cryptosuite: 'eddsa-jcs-2022',
-    created: '2024-01-01T00:00:00Z',
-    verificationMethod: ecosystemVerificationMethodId,
-    proofPurpose: 'assertionMethod',
-    '@context': unsecured['@context'],
-  }
-  const hashData = concatBytes(sha256(canonicalize(proofConfig)), sha256(canonicalize(unsecured)))
-  const proofValue = `z${base58.encode(ed25519.sign(hashData, ecosystemSecretKey))}`
-  return { ...unsecured, proof: { ...proofConfig, proofValue } } as unknown as T
+  const proof = jcsProof(
+    unsecured,
+    {
+      type: 'DataIntegrityProof',
+      cryptosuite: 'eddsa-jcs-2022',
+      created: '2024-01-01T00:00:00Z',
+      verificationMethod: ecosystemVerificationMethodId,
+      proofPurpose: 'assertionMethod',
+    },
+    { sign: data => ed25519.sign(data, ecosystemSecretKey), multibase: 'z' },
+  )
+  return { ...unsecured, proof } as unknown as T
 }

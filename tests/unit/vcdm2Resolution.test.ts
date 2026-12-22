@@ -3,31 +3,35 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ECS, resolveDID, TrustErrorCode, TrustResolutionOutcome } from '../../src'
 import { resolverInstance } from '../../src/libraries'
-import { computeCredentialDigestJCS } from '../../src/utils/credentialDigest'
 import { clearSchemaCache } from '../../src/utils/helper'
 import {
+  ANCHORED_AT,
+  anchorMocks,
   ecosystemDid,
   ecosystemResolver,
   fetchMocker,
   mockCredentialSchemaOrg,
   mockCredentialSchemaSer,
+  MockResponse,
   mockOrgSchema,
   mockParticipant,
   mockServiceSchemaSelfIssued,
   mockW3cJsonSchemaV2,
+  ok,
+  participantListUrl,
   signSchemaCredential,
   vcdm2Did,
   vcdm2OrgVp,
   vcdm2Resolver,
   vcdm2ServiceVp,
   verifiablePublicRegistries,
+  W3C_META_URL,
+  IDX,
 } from '../__mocks__'
 
 // The trust resolution of a DID whose linked VPs carry VC Data Model 2.0 credentials secured with
 // DataIntegrityProof (eddsa-jcs-2022): real signature verification, of the schema credentials too
 // ([TR-3]), ledger evidence mocked.
-const IDX = 'https://idx.testnet.verana.network'
-const ANCHORED_AT = '2024-02-08T18:38:46+01:00'
 const SCHEMA_IDS = { service: 12345678, org: 12345671 }
 const SERVICE_VP_URL = 'https://vcdm2.example/vt/vpr-schemas-service-vtc-vp.json'
 const ORG_VP_URL = 'https://vcdm2.example/vt/vpr-schemas-org-vtc-vp.json'
@@ -35,12 +39,10 @@ const ORG_VP_URL = 'https://vcdm2.example/vt/vpr-schemas-org-vtc-vp.json'
 const serviceVc = vcdm2ServiceVp.verifiableCredential[0]
 const orgVc = vcdm2OrgVp.verifiableCredential[0]
 
-const ok = (data: unknown) => ({ ok: true, status: 200, data })
-const participantsUrl = (role: string, schemaId: number) =>
-  `${IDX}/v4/participant/list?did=${encodeURIComponent(vcdm2Did)}&role=${role}&schema_id=${schemaId}&when=${encodeURIComponent(ANCHORED_AT)}`
-
 const mockResponses = () => {
-  const responses: Record<string, ReturnType<typeof ok>> = {
+  const responses: Record<string, MockResponse> = {
+    // [IDX-VT-EVAL-1] the digest of the credential as published is what the ledger anchored
+    ...anchorMocks(Object.values(SCHEMA_IDS), [serviceVc, orgVc]),
     [SERVICE_VP_URL]: ok(vcdm2ServiceVp),
     [ORG_VP_URL]: ok(vcdm2OrgVp),
     'https://ecs-trust-registry/service-credential-schema-credential.json': ok(
@@ -49,23 +51,13 @@ const mockResponses = () => {
     'https://ecs-trust-registry/org-credential-schema-credential.json': ok(
       signSchemaCredential(mockOrgSchema),
     ),
-    'https://www.w3.org/ns/credentials/json-schema/v2.json': ok(mockW3cJsonSchemaV2),
+    [W3C_META_URL]: ok(mockW3cJsonSchemaV2),
     [`${IDX}/v4/credential-schema/js/${SCHEMA_IDS.service}`]: ok(mockCredentialSchemaSer),
     [`${IDX}/v4/credential-schema/js/${SCHEMA_IDS.org}`]: ok(mockCredentialSchemaOrg),
   }
   for (const id of Object.values(SCHEMA_IDS)) {
-    responses[`${IDX}/v4/credential-schema/get/${id}`] = ok({
-      schema: { id, ecosystem_id: 1, digest_algorithm: 'sha384', json_schema: '' },
-    })
-    responses[participantsUrl('ISSUER', id)] = ok(mockParticipant)
-    responses[participantsUrl('HOLDER', id)] = ok({ participants: [] })
-  }
-  // [IDX-VT-EVAL-1] the digest of the credential as published is what the ledger anchored
-  for (const vc of [serviceVc, orgVc]) {
-    const digest = computeCredentialDigestJCS(vc, 'sha384')
-    responses[`${IDX}/v4/di/get/${encodeURIComponent(digest)}`] = ok({
-      digest: { digest, created: ANCHORED_AT },
-    })
+    responses[participantListUrl(vcdm2Did, 'ISSUER', id)] = ok(mockParticipant)
+    responses[participantListUrl(vcdm2Did, 'HOLDER', id)] = ok({ participants: [] })
   }
   return responses
 }

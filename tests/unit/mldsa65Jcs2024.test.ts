@@ -4,21 +4,10 @@ import { ml_dsa44, ml_dsa65 } from '@noble/post-quantum/ml-dsa.js'
 import { base58, base64urlnopad } from '@scure/base'
 import { describe, expect, it } from 'vitest'
 
-import { canonicalize, resolverFor, verify } from '../__mocks__'
+import { jcsProof, resolverOf, verify } from '../__mocks__'
 // W3C Quantum-Resistant Cryptosuites test vector, unmodified:
 // https://github.com/w3c/vc-di-quantum-resistant/blob/main/testVectors/mldsa65-jcs-2024/signed-mldsa65-jcs-2024.json
 import w3cSignedCredential from '../__mocks__/signed-mldsa65-jcs-2024.json'
-
-/** A resolver of a single DID whose verification methods are all authorized for both proof purposes */
-const resolverOf = (did: string, verificationMethod: { id: string; [key: string]: unknown }[]) =>
-  resolverFor({
-    [did]: {
-      id: did,
-      verificationMethod: verificationMethod.map(vm => ({ controller: did, ...vm })),
-      assertionMethod: verificationMethod.map(vm => vm.id),
-      authentication: verificationMethod.map(vm => vm.id),
-    },
-  })
 
 // Deterministic keys, from 32-byte seeds
 const mldsa65Keys = ml_dsa65.keygen(new Uint8Array(32).fill(7))
@@ -66,11 +55,7 @@ const secure = (
     hash?: (data: string) => Uint8Array
     sign?: (data: Uint8Array) => Uint8Array
   } = {},
-) => {
-  const proofConfig = { ...options, '@context': unsecured['@context'] }
-  const signature = sign(concatBytes(hash(canonicalize(proofConfig)), hash(canonicalize(unsecured))))
-  return { ...unsecured, proof: { ...proofConfig, proofValue: `u${base64urlnopad.encode(signature)}` } }
-}
+) => ({ ...unsecured, proof: jcsProof(unsecured, options, { hash, sign, multibase: 'u' }) })
 
 describe('DataIntegrityProof (mldsa65-jcs-2024) verification', () => {
   describe('W3C test vector', () => {

@@ -5,13 +5,10 @@ import { TrustErrorCode } from '../../src'
 import { DEFAULT_SCHEMAS, JSON_SCHEMA_CREDENTIAL_V2 } from '../../src/libraries'
 import { computeDigestSRI } from '../../src/utils/crypto'
 import { clearSchemaCache, fetchSchemaCredential, fetchSchemaText, fetchText } from '../../src/utils/helper'
-import { mockW3cJsonSchemaV2 } from '../__mocks__'
+import { mockW3cJsonSchemaV2, W3C_META_DIGEST, W3C_META_URL } from '../__mocks__'
 
 // The schema documents a credentialSchema pins: the W3C meta-schema is bundled, the others are
 // fetched once and cached, and a transient failure is told apart from a final one.
-const W3C_META_URL = 'https://www.w3.org/ns/credentials/json-schema/v2.json'
-// the digestSRI that the Verifiable Trust JSON Schema Credentials pin for the W3C document
-const W3C_META_DIGEST = 'sha384-FdPKzKLFNWo+3ZqV9vjuY8aNQk+636lvGRKKNzAfy93Q9jf+lNHD8j91g/KHWCBX'
 const SCHEMA_URL = 'https://schemas.example/vt/cs/v1/js/ecs-service'
 
 const sriOf = (text: string) => `sha256-${createHash('sha256').update(text).digest('base64')}`

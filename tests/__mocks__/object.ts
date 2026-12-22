@@ -1,8 +1,38 @@
 // __mocks__/didMocks.ts
 
 import { ECS, IRegistryAdapter, VerifiablePublicRegistry } from '../../src'
+import { computeCredentialDigestJCS } from '../../src/utils/credentialDigest'
 
 import { essentialSchemas } from './data'
+import { MockResponse, ok } from './fetch'
+
+export const IDX = 'https://idx.testnet.verana.network'
+// [IDX-VT-EVAL-1] the instant the ledger anchored the fixture credentials, as the participant fixtures encode it
+export const ANCHORED_AT = '2024-02-08T18:38:46+01:00'
+export const W3C_META_URL = 'https://www.w3.org/ns/credentials/json-schema/v2.json'
+// the digestSRI of the bundled W3C meta-schema, as the Verifiable Trust JSON Schema Credentials pin it
+export const W3C_META_DIGEST = 'sha384-FdPKzKLFNWo+3ZqV9vjuY8aNQk+636lvGRKKNzAfy93Q9jf+lNHD8j91g/KHWCBX'
+
+// computed once, so that every fixture credential expires at the same instant
+const EXPIRES_AT = new Date(new Date().setFullYear(new Date().getFullYear() + 5)).toISOString()
+
+export const participantListUrl = (did: string, role: string, schemaId: number, when = ANCHORED_AT) =>
+  `${IDX}/v4/participant/list?did=${encodeURIComponent(did)}&role=${role}&schema_id=${schemaId}&when=${encodeURIComponent(when)}`
+
+/** The indexer responses that anchor the given credentials under the given credential schemas. */
+export const anchorMocks = (schemaIds: number[], vcs: unknown[]) => {
+  const mocks: Record<string, MockResponse> = {}
+  for (const id of schemaIds) {
+    mocks[`${IDX}/v4/credential-schema/get/${id}`] = ok({
+      schema: { id, ecosystem_id: 1, digest_algorithm: 'sha384', json_schema: '' },
+    })
+  }
+  for (const vc of vcs) {
+    const digest = computeCredentialDigestJCS(vc as never, 'sha384')
+    mocks[`${IDX}/v4/di/get/${encodeURIComponent(digest)}`] = ok({ digest: { digest, created: ANCHORED_AT } })
+  }
+  return mocks
+}
 
 export const didExtIssuer = 'did:web:issuer.trusted.example.com'
 export const didSelfIssued = 'did:web:service.self-issued.example.com'
@@ -70,7 +100,7 @@ export const createVerifiableCredential = (
   id: 'https://example.tr/credentials/OrganizationJsonSchemaCredential',
   issuer,
   issuanceDate: '2024-02-08T18:38:46+01:00',
-  expirationDate: new Date(new Date().setFullYear(new Date().getFullYear() + 5)).toISOString(),
+  expirationDate: EXPIRES_AT,
   type: ['VerifiableCredential', 'JsonSchemaCredential'],
   credentialSubject: {
     ...credentialSubject,
