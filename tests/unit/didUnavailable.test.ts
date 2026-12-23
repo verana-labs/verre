@@ -66,6 +66,21 @@ describe('a DID document that does not answer', () => {
       expect(await errorCodeOf(did)).toBe(TrustErrorCode.UNAVAILABLE)
     })
 
+    it('gives unavailable when the connection drops during the download', async () => {
+      const dropped = new ReadableStream({
+        start: controller => controller.error(new TypeError('terminated')),
+      })
+      global.fetch = vi.fn(async () => new Response(dropped, { status: 200 })) as typeof fetch
+
+      expect(await errorCodeOf(did)).toBe(TrustErrorCode.UNAVAILABLE)
+    })
+
+    it('keeps not_found for a document that is not JSON', async () => {
+      global.fetch = vi.fn(async () => new Response('<html>', { status: 200 })) as typeof fetch
+
+      expect(await errorCodeOf(did)).toBe(TrustErrorCode.NOT_FOUND)
+    })
+
     it.each([
       ['an HTTP 404', 404],
       ['an HTTP 403', 403],
@@ -97,6 +112,7 @@ describe('a DID document that does not answer', () => {
     it.each([
       ['HTTP error! status: 503', TrustErrorCode.UNAVAILABLE],
       ['fetch failed', TrustErrorCode.UNAVAILABLE],
+      ['terminated', TrustErrorCode.UNAVAILABLE],
       ['HTTP error! status: 404', TrustErrorCode.NOT_FOUND],
     ])('maps the failure "%s" to %s', async (detail, code) => {
       vi.mocked(resolveWebVh).mockResolvedValue({

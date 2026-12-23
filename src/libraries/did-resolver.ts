@@ -19,7 +19,10 @@ const webDidResolver: DIDResolver = async (did, parsed, resolver, options): Prom
     try {
       const response = await globalThis.fetch(url, init)
       unavailable = !response.ok && fetchFailureCode(response.status) === TrustErrorCode.UNAVAILABLE
-      return response
+      if (!response.ok) return response
+      // Reads the body here, so a connection that drops during the download reaches the catch below.
+      const body = await response.text()
+      return { status: response.status, statusText: response.statusText, json: async () => JSON.parse(body) }
     } catch (error) {
       unavailable = true
       throw error
@@ -39,7 +42,7 @@ const webVhDidResolver: DIDResolver = async (did: string): Promise<DIDResolution
       const status = /HTTP error! status: (\d+)/.exec(detail)?.[1]
       const unavailable = status
         ? fetchFailureCode(Number(status)) === TrustErrorCode.UNAVAILABLE
-        : /fetch failed/.test(detail)
+        : /fetch failed|terminated/.test(detail)
       return {
         didResolutionMetadata: { error: unavailable ? 'internalError' : 'notFound', message: detail },
         didDocument: null,
