@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.5.0](https://github.com/verana-labs/verre/compare/v0.4.3...v0.5.0) (2026-12-23)
+
+
+### ⚠ BREAKING CHANGES
+
+* report a DID document that does not answer as unavailable ([#150](https://github.com/verana-labs/verre/issues/150))
+
+### Bug Fixes
+
+* report a DID document that does not answer as unavailable ([#150](https://github.com/verana-labs/verre/issues/150)) ([b5675bd](https://github.com/verana-labs/verre/commit/b5675bd02c88323d8a0b52231b5e2800c8827057))
+
 ## [0.4.3](https://github.com/verana-labs/verre/compare/v0.4.2...v0.4.3) (2026-12-17)
 
 
